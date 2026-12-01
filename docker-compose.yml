@@ -1,0 +1,42 @@
+services:
+  notificascum:
+    build: .
+    image: notificascum:latest
+    container_name: notificascum
+    restart: unless-stopped
+    ports:
+      - "3300:3000"
+    # Lido na máquina que roda o "docker compose"; o arquivo não vai para a imagem.
+    env_file: .env.local
+    environment:
+      WAHA_URL: http://waha:3000
+      WAHA_API_KEY: ${WAHA_API_KEY:?defina WAHA_API_KEY no .env}
+    volumes:
+      - notificascum-data:/app/data
+    depends_on:
+      - waha
+
+  # WhatsApp HTTP API. Sem porta publicada: só o app fala com ele, pela rede do compose.
+  waha:
+    image: devlikeapro/waha:latest
+    container_name: notificascum-waha
+    restart: unless-stopped
+    environment:
+      WAHA_API_KEY: ${WAHA_API_KEY:?defina WAHA_API_KEY no .env}
+      WHATSAPP_DEFAULT_ENGINE: GOWS
+      WHATSAPP_RESTART_ALL_SESSIONS: "True"
+      WAHA_DASHBOARD_ENABLED: "false"
+      WHATSAPP_SWAGGER_ENABLED: "false"
+      WAHA_PRINT_QR: "False"
+      # Mensagens recebidas vão para o app, que responde aos comandos (!rank, !stats, !ajuda).
+      # A assinatura HMAC usa a mesma chave da API.
+      WHATSAPP_HOOK_URL: http://notificascum:3000/api/whatsapp/webhook
+      WHATSAPP_HOOK_EVENTS: message.any
+      WHATSAPP_HOOK_HMAC_KEY: ${WAHA_API_KEY:?defina WAHA_API_KEY no .env}
+      TZ: America/Sao_Paulo
+    volumes:
+      - waha-sessions:/app/.sessions
+
+volumes:
+  notificascum-data:
+  waha-sessions:
